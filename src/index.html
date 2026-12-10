@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>애니 스톱워치</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#151517}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:default}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
+
+.app{
+  --bg:#151517;--fg:#f4f4f5;--dim:#83838b;--line:#2d2d32;--soft:#232327;--acc:#ff8b3d;--acc-fg:#1c0e03;--pop:#1e1e21;--err:#ff7b72;
+  --ui:"Segoe UI Variable Text","Segoe UI","Malgun Gothic",sans-serif;
+  --num:"Segoe UI Variable Display","Segoe UI",sans-serif;
+  position:relative;height:100vh;overflow:hidden;display:grid;grid-template-rows:auto auto auto auto 1fr;
+  background:var(--bg);color:var(--fg);font:12px/1.3 var(--ui);user-select:none;cursor:default;
+}
+.app svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.app svg.fill{fill:currentColor;stroke:none}
+
+/* 타이틀바 (테두리 없는 창) */
+.bar{height:34px;display:flex;align-items:center;gap:1px;padding:0 4px 0 10px}
+.bar .sp{flex:1;align-self:stretch}
+.fps{display:flex;align-items:baseline;gap:3px;padding:3px 8px;border-radius:6px;background:var(--soft)}
+.fps b{font-weight:600;font-variant-numeric:tabular-nums}
+.fps span{font-size:10px;color:var(--dim)}
+.ico{width:28px;height:26px;display:grid;place-items:center;border-radius:6px;color:var(--dim)}
+.ico svg{width:14px;height:14px}
+.ico:not(:disabled):hover{background:var(--soft);color:var(--fg)}
+.ico:disabled{opacity:.38}
+.fps:hover{background:#2c2c31}
+.ico[aria-pressed=true]{color:var(--acc)}
+.ico.close:hover{background:#e5484d;color:#fff}
+
+/* 표시부 카드 */
+.face{min-width:0;margin:2px 10px 0;padding:14px 16px 12px;border-radius:14px 14px 0 0;background:var(--soft)}
+.big{display:flex;align-items:flex-end;font-family:var(--num);font-size:clamp(30px,19vw,58px);font-weight:600;
+  letter-spacing:-.02em;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.u{display:inline-flex;flex-direction:column}
+.u em{font:500 10px/1 var(--ui);font-style:normal;color:var(--dim);letter-spacing:.04em;margin-bottom:6px}
+.u b{font-weight:inherit}
+.u.f{color:var(--acc)}
+#frm{min-width:var(--fw,2ch)}
+.plus{font-style:normal;font-size:.48em;font-weight:400;color:var(--dim);margin:0 .32em .3em}
+.sub{display:flex;justify-content:space-between;margin-top:12px;padding-top:9px;border-top:1px solid #303036;
+  font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
+
+/* 프레임 눈금 */
+.ticks{display:flex;gap:2px;min-height:13px;margin:0 10px;padding:0 16px 13px;border-radius:0 0 14px 14px;background:var(--soft)}
+.ticks i{flex:1;height:4px;border-radius:2px;background:#36363c}
+.ticks i.on{background:var(--acc)}
+
+/* 버튼 */
+.ctl{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:6px;padding:8px 10px 12px}
+.ctl button{height:38px;border-radius:11px;background:var(--soft);display:flex;align-items:center;justify-content:center;gap:7px;
+  transition:transform .08s,filter .12s}
+.ctl #go{background:var(--acc);color:var(--acc-fg);font-weight:600}
+.ctl button:not(:disabled):hover{filter:brightness(1.1)}
+.ctl button:not(:disabled):active{transform:scale(.96)}
+.ctl button:disabled{opacity:.38}
+.app:not(.running) .i-pause,.app.running .i-play{display:none}
+
+/* 랩 */
+.laps{min-height:0;overflow:auto;padding:0 10px 8px}
+.lhead,.lap{display:grid;grid-template-columns:30px 1fr 1fr;align-items:center;font-variant-numeric:tabular-nums}
+.lhead{padding:0 10px 6px;font-size:10px;color:var(--dim);letter-spacing:.02em}
+.lap{height:30px;padding:0 10px;margin-bottom:3px;border-radius:8px;
+  background:linear-gradient(90deg,#ffffff0d calc(var(--w)*100%),#ffffff05 0)}   /* 막대 = 구간 길이 */
+.lap .n{color:var(--dim)}
+.lap small{color:var(--dim);font-size:.86em;margin-left:5px}
+.empty{margin:14px 0;text-align:center;font-size:11px;color:var(--dim)}
+
+/* 설정 팝업 */
+.pop{position:absolute;top:36px;left:8px;right:8px;max-height:calc(100vh - 44px);overflow:auto;z-index:5;
+  background:var(--pop);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 12px 32px #0009}
+.pop h4{margin:0 0 7px;font-size:10px;font-weight:600;color:var(--dim);letter-spacing:.04em}
+.pop h4:not(:first-child){margin-top:14px}
+.row{display:flex;gap:4px;align-items:center}
+.row button,.row input{flex:1;min-width:0;height:28px;border-radius:7px;background:var(--soft);text-align:center;font-variant-numeric:tabular-nums}
+.row button:hover,.kb:hover{background:#2c2c31}
+.row button.on{background:var(--acc);color:var(--acc-fg);font-weight:600}
+.row input{border:0;color:inherit;font:inherit;outline:0;padding:0 4px}
+.row input:focus{box-shadow:0 0 0 1.5px var(--acc)}
+.row input::-webkit-inner-spin-button{display:none}
+#langRow{flex-wrap:wrap}
+#langRow button{flex:1 0 30%}
+:lang(ja) .app{--ui:"Segoe UI Variable Text","Segoe UI","Yu Gothic UI",Meiryo,sans-serif}
+:lang(zh) .app{--ui:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif}
+.keys{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center}
+.kb{min-width:96px;height:26px;padding:0 8px;border-radius:7px;background:var(--soft);font-variant-numeric:tabular-nums}
+.kb.cap{box-shadow:0 0 0 1.5px var(--acc);color:var(--acc)}
+.chk{display:flex;align-items:center;gap:7px;margin-top:12px}
+.chk input{margin:0;accent-color:var(--acc)}
+.note{margin:7px 0 0;font-size:10.5px;color:var(--dim);line-height:1.5}
+.note.err{color:var(--err)}
+.foot{display:flex;justify-content:flex-end;margin-top:10px}
+.link{font-size:11px;color:var(--dim);padding:3px 8px;border-radius:6px}
+.link:hover{background:var(--soft);color:var(--fg)}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="bar" data-tauri-drag-region>
+    <button class="fps" id="fpsBtn" data-tt="settings"><b id="fpsVal">24</b><span>fps</span></button>
+    <span class="sp" data-tauri-drag-region></span>
+    <button class="ico" id="copyBtn" data-tt="copy">
+      <svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 8V5.5A2.5 2.5 0 0 0 13.500 3h-8A2.500 2.500 0 0 0 3 5.500v8A2.500 2.500 0 0 0 5.500 16H8"/></svg>
+    </button>
+    <button class="ico" id="pinBtn" data-tt="pin" aria-pressed="false">
+      <svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.760a2 2 0 0 1-1.110 1.790l-1.780.900A2 2 0 0 0 5 15.240V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.760a2 2 0 0 0-1.110-1.790l-1.780-.900A2 2 0 0 1 15 10.760V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+    </button>
+    <button class="ico" id="minBtn" data-tt="min"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+    <button class="ico close" id="closeBtn" data-tt="close"><svg viewBox="0 0 24 24"><path d="M6.500 6.500l11 11M17.500 6.500l-11 11"/></svg></button>
+  </header>
+
+  <section class="face">
+    <div class="big">
+      <span class="u s"><em data-t="sec"></em><b id="sec">0</b></span><i class="plus">+</i><span class="u f"><em data-t="frame"></em><b id="frm">0</b></span>
+    </div>
+    <div class="sub"><span id="tot">0F</span><span id="clock">00:00.00</span></div>
+  </section>
+
+  <div class="ticks" id="ticks"></div>
+
+  <div class="ctl">
+    <button id="go">
+      <svg class="fill i-play" viewBox="0 0 24 24"><path d="M7 4.600v14.800a1 1 0 0 0 1.520.850l12.100-7.400a1 1 0 0 0 0-1.700L8.520 3.750A1 1 0 0 0 7 4.600z"/></svg>
+      <svg class="fill i-pause" viewBox="0 0 24 24"><rect x="5.500" y="4" width="4.500" height="16" rx="1.300"/><rect x="14" y="4" width="4.500" height="16" rx="1.300"/></svg>
+      <span id="goLabel"></span>
+    </button>
+    <button id="lap" disabled>
+      <svg viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg>
+    </button>
+    <button id="reset" disabled>
+      <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.750 9.750 0 0 0-6.740 2.740L3 8"/><path d="M3 3v5h5"/></svg>
+    </button>
+  </div>
+
+  <section class="laps">
+    <div class="lhead" id="lapHead" hidden><span data-t="lap"></span><span data-t="split"></span><span data-t="total"></span></div>
+    <div id="lapBody"></div>
+    <p class="empty" id="empty" data-t="empty"></p>
+  </section>
+
+  <div class="pop" id="pop" hidden>
+    <h4 data-t="fpsTitle"></h4>
+    <div class="row" id="fpsRow">
+      <button data-fps="12">12</button><button data-fps="24">24</button><button data-fps="30">30</button><button data-fps="60">60</button>
+      <input id="fpsIn" type="number" min="1" max="240" step="1" data-tp="custom" data-tt="customTip">
+    </div>
+    <h4 data-t="keysTitle"></h4>
+    <div class="keys" id="keys">
+      <span data-t="toggle"></span><button class="kb" data-act="toggle"></button>
+      <span data-t="lap"></span><button class="kb" data-act="lap"></button>
+      <span data-t="reset"></span><button class="kb" data-act="reset"></button>
+    </div>
+    <p class="note" data-t="keyHelp"></p>
+    <label class="chk"><input type="checkbox" id="globalChk"> <span data-t="global"></span></label>
+    <p class="note" id="globalNote" data-t="globalNote" hidden></p>
+    <p class="note err" id="keyMsg" hidden></p>
+    <div class="foot"><button class="link" id="keyReset" data-t="keyReset"></button></div>
+    <h4 data-t="langTitle"></h4>
+    <div class="row" id="langRow">
+      <button data-lang="system" data-t="system"></button><button data-lang="ko">한국어</button><button data-lang="en">English</button>
+      <button data-lang="ja">日本語</button><button data-lang="zh">中文</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const app = $('app');
+const T = window.__TAURI__;          // Tauri 밖(브라우저)에서 열어도 기본 기능은 동작
+const store = {
+  get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+
+/* ---------- 언어 ---------- */
+const I18N = {
+  ko: {
+    title: '애니 스톱워치',
+    settings: 'FPS · 단축키 · 언어 설정', copy: '랩 기록 복사', pin: '항상 위에 표시', min: '최소화', close: '닫기',
+    sec: '초', frame: '프레임', start: '시작', pause: '일시정지', resume: '계속',
+    lap: '랩', reset: '리셋', split: '구간', total: '합계', empty: '랩 버튼으로 구간을 기록합니다',
+    fpsTitle: '초당 프레임', custom: '직접', customTip: '직접 입력 (1~240)',
+    keysTitle: '단축키', toggle: '시작 / 일시정지',
+    keyHelp: '버튼을 누른 뒤 키를 누르세요 (조합 가능). Esc 취소 · Delete 해제',
+    global: '다른 앱 사용 중에도 동작',
+    globalNote: '전역으로 잡힌 키는 다른 앱에 입력되지 않습니다. Ctrl / Alt 조합을 권장합니다.',
+    keyReset: '단축키 기본값', pressKey: '키 입력…', none: '없음',
+    regFail: '전역 등록 실패: {0} — 다른 프로그램이 쓰는 키일 수 있습니다. 앱 안에서는 동작합니다.',
+    appOnly: '전역 단축키는 앱에서만 사용할 수 있습니다.',
+    langTitle: '언어', system: '시스템',
+  },
+  en: {
+    title: 'Anime Timer',
+    settings: 'FPS · Shortcuts · Language', copy: 'Copy laps', pin: 'Always on top', min: 'Minimize', close: 'Close',
+    sec: 'SEC', frame: 'FRAME', start: 'Start', pause: 'Pause', resume: 'Resume',
+    lap: 'Lap', reset: 'Reset', split: 'Split', total: 'Total', empty: 'Press Lap to record splits',
+    fpsTitle: 'Frames per second', custom: 'Custom', customTip: 'Custom value (1–240)',
+    keysTitle: 'Shortcuts', toggle: 'Start / Pause',
+    keyHelp: 'Click a button, then press a key (combos allowed). Esc cancels · Delete clears',
+    global: 'Work while other apps are in use',
+    globalNote: 'Keys registered globally are not typed into other apps. Ctrl / Alt combos are recommended.',
+    keyReset: 'Reset shortcuts', pressKey: 'Press a key…', none: 'None',
+    regFail: 'Global registration failed: {0} — the key may be in use by another program. It still works inside the app.',
+    appOnly: 'Global shortcuts are only available in the app.',
+    langTitle: 'Language', system: 'System',
+  },
+  ja: {
+    title: 'アニメタイマー',
+    settings: 'FPS・ショートカット・言語設定', copy: 'ラップをコピー', pin: '常に手前に表示', min: '最小化', close: '閉じる',
+    sec: '秒', frame: 'フレーム', start: 'スタート', pause: '一時停止', resume: '再開',
+    lap: 'ラップ', reset: 'リセット', split: '区間', total: '合計', empty: 'ラップボタンで区間を記録します',
+    fpsTitle: 'フレームレート', custom: '入力', customTip: '直接入力 (1〜240)',
+    keysTitle: 'ショートカット', toggle: 'スタート / 一時停止',
+    keyHelp: 'ボタンを押してからキーを押してください（組み合わせ可）。Esc 取消 · Delete 解除',
+    global: '他のアプリの使用中も動作',
+    globalNote: 'グローバル登録したキーは他のアプリに入力されません。Ctrl / Alt との組み合わせを推奨します。',
+    keyReset: 'ショートカットを初期化', pressKey: 'キーを入力…', none: 'なし',
+    regFail: 'グローバル登録に失敗: {0} — 他のプログラムが使用中の可能性があります。アプリ内では動作します。',
+    appOnly: 'グローバルショートカットはアプリでのみ使用できます。',
+    langTitle: '言語', system: 'システム',
+  },
+  zh: {
+    title: '动画计时器',
+    settings: 'FPS · 快捷键 · 语言设置', copy: '复制计次记录', pin: '窗口置顶', min: '最小化', close: '关闭',
+    sec: '秒', frame: '帧', start: '开始', pause: '暂停', resume: '继续',
+    lap: '计次', reset: '重置', split: '分段', total: '累计', empty: '按计次按钮记录分段',
+    fpsTitle: '每秒帧数', custom: '自定义', customTip: '自定义数值 (1–240)',
+    keysTitle: '快捷键', toggle: '开始 / 暂停',
+    keyHelp: '点击按钮后按下按键（可用组合键）。Esc 取消 · Delete 清除',
+    global: '使用其他应用时也生效',
+    globalNote: '全局快捷键占用的按键无法输入到其他应用，建议使用 Ctrl / Alt 组合键。',
+    keyReset: '恢复默认快捷键', pressKey: '请按键…', none: '无',
+    regFail: '全局注册失败：{0} — 该按键可能已被其他程序占用，在应用内仍可使用。',
+    appOnly: '全局快捷键仅在应用中可用。',
+    langTitle: '语言', system: '系统',
+  },
+};
+let langPref = store.get('lang', 'system');      // 'system' | ko | en | ja | zh
+let L = I18N.en;
+const t = k => L[k] ?? I18N.en[k] ?? k;
+function resolveLang() {
+  if (I18N[langPref]) return langPref;
+  for (const l of navigator.languages || [navigator.language || 'en']) {
+    const code = l.toLowerCase().slice(0, 2);
+    if (I18N[code]) return code;
+  }
+  return 'en';
+}
+function applyLang() {
+  const code = resolveLang();
+  L = I18N[code];
+  document.documentElement.lang = code === 'zh' ? 'zh-CN' : code;
+  document.title = t('title');
+  if (T) { try { Promise.resolve(win().setTitle(t('title'))).catch(() => {}); } catch {} }
+  document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
+  document.querySelectorAll('[data-tt]').forEach(el => { el.title = t(el.dataset.tt); });
+  document.querySelectorAll('[data-tp]').forEach(el => { el.placeholder = t(el.dataset.tp); });
+  const pref = I18N[langPref] ? langPref : 'system';
+  $('langRow').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.lang === pref));
+  syncUi(); renderBinds(); renderKeyMsg();
+}
+function setLang(v) { langPref = v; store.set('lang', v); applyLang(); }
+
+/* ---------- 스톱워치 ---------- */
+const validFps = v => { v = Math.round(Number(v)); return v >= 1 && v <= 240 ? v : 0; };
+let fps = validFps(store.get('fps', 24)) || 24;
+let running = false, startAt = 0, acc = 0;
+let laps = [];            // 누적 ms
+let shownF = -1, loopId = 0, tickEls = [];
+
+const elapsed = () => acc + (running ? performance.now() - startAt : 0);
+const toFrames = ms => Math.floor(ms * fps / 1000 + 1e-6);
+const sf = f => `${Math.floor(f / fps)}+${f % fps}`;
+const p2 = n => String(n).padStart(2, '0');
+function fmtClock(ms) {
+  const cs = Math.floor(ms / 10), s = Math.floor(cs / 100), m = Math.floor(s / 60), h = Math.floor(m / 60);
+  return (h ? h + ':' : '') + `${p2(m % 60)}:${p2(s % 60)}.${p2(cs % 100)}`;
+}
+
+function render() {
+  const ms = elapsed(), f = toFrames(ms);
+  if (f !== shownF) {
+    shownF = f;
+    const fr = f % fps;
+    $('sec').textContent = Math.floor(f / fps);
+    $('frm').textContent = fr;
+    $('tot').textContent = f + 'F';
+    tickEls.forEach((el, i) => el.classList.toggle('on', i < fr));
+  }
+  $('clock').textContent = fmtClock(ms);
+}
+function startLoop() {
+  const id = ++loopId;
+  const step = () => {
+    if (id !== loopId) return;
+    render();
+    if (running) requestAnimationFrame(step);
+  };
+  step();
+}
+
+function renderLaps() {
+  const cum = laps.map(toFrames);
+  const seg = cum.map((c, i) => c - (i ? cum[i - 1] : 0));
+  const max = Math.max(1, ...seg);
+  $('lapBody').innerHTML = seg.map((s, i) =>
+    `<div class="lap" style="--w:${s / max}"><span class="n">${i + 1}</span>` +
+    `<span>${sf(s)}<small>${s}F</small></span><span>${sf(cum[i])}<small>${cum[i]}F</small></span></div>`
+  ).reverse().join('');
+  $('lapHead').hidden = !laps.length;
+  $('empty').hidden = !!laps.length;
+}
+
+const lastLap = () => laps.length ? laps[laps.length - 1] : 0;
+const canLap = () => running || toFrames(acc) > toFrames(lastLap());
+
+function syncUi() {
+  app.classList.toggle('running', running);
+  $('goLabel').textContent = t(running ? 'pause' : acc > 0 ? 'resume' : 'start');
+  $('lap').disabled = !canLap();
+  $('reset').disabled = !running && acc === 0;
+  $('copyBtn').disabled = !laps.length && !running && acc === 0;
+}
+
+const actions = {
+  toggle() {
+    if (running) { acc = elapsed(); running = false; }
+    else { startAt = performance.now(); running = true; }
+    syncUi(); startLoop();
+  },
+  lap() {
+    if (!canLap()) return;
+    laps.push(elapsed()); renderLaps(); syncUi();
+  },
+  reset() {
+    running = false; acc = 0; laps = []; shownF = -1;
+    syncUi(); renderLaps(); startLoop();
+  },
+};
+
+function syncFpsInput() {
+  const preset = [...$('fpsRow').querySelectorAll('button')].some(b => +b.dataset.fps === fps);
+  $('fpsIn').value = preset ? '' : fps;
+}
+function normalizeFpsInput() {
+  const v = validFps($('fpsIn').value);
+  if (v && v !== fps) setFps(v);
+  else syncFpsInput();
+}
+
+function setFps(v, fromInput) {
+  v = validFps(v); if (!v) return;
+  fps = v; store.set('fps', v); shownF = -1;
+  $('fpsVal').textContent = v;
+  app.style.setProperty('--fw', String(v - 1).length + 'ch');
+  // 프레임 눈금: 60fps 이하는 프레임당 한 칸, 그 이상은 생략
+  $('ticks').innerHTML = '<i></i>'.repeat(v <= 60 ? v : 0);
+  tickEls = [...$('ticks').children];
+  let preset = false;
+  $('fpsRow').querySelectorAll('button').forEach(b => { const on = +b.dataset.fps === v; b.classList.toggle('on', on); preset = preset || on; });
+  if (!fromInput) $('fpsIn').value = preset ? '' : v;
+  render(); renderLaps(); syncUi();
+}
+
+let copyTimer = 0;
+async function copyLaps() {
+  const ms = elapsed();
+  if (!laps.length && ms <= 0) return;
+  let text;
+  if (laps.length) {
+    const cum = laps.map(toFrames);
+    const lines = cum.map((c, i) => { const s = c - (i ? cum[i - 1] : 0); return `${i + 1}\t${sf(s)} (${s}F)\t${sf(c)} (${c}F)`; });
+    text = [`${t('lap')}\t${t('split')}\t${t('total')}`, ...lines, `(${fps}fps)`].join('\n');
+  } else {
+    const f = toFrames(ms);
+    text = `${sf(f)} (${f}F)\t(${fps}fps)`;
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    $('copyBtn').setAttribute('aria-pressed', 'true');
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => { copyTimer = 0; $('copyBtn').setAttribute('aria-pressed', 'false'); }, 800);
+  } catch {}
+}
+
+/* ---------- 창 ---------- */
+const win = () => T.window.getCurrentWindow();
+let pinned = false;
+async function setPin(on) {
+  if (T) { try { await win().setAlwaysOnTop(on); } catch { return; } }
+  pinned = on; store.set('pin', on ? '1' : '0');
+  $('pinBtn').setAttribute('aria-pressed', String(on));
+}
+
+/* ---------- 단축키 ---------- */
+// 조합은 "Control+Shift+KeyL" 형태 (수식키 + KeyboardEvent.code). 전역 단축키 플러그인과 같은 형식.
+const DEFAULT_BINDS = { toggle: 'Space', lap: 'KeyL', reset: 'KeyR' };
+const ACTION_KEYS = Object.keys(DEFAULT_BINDS);
+let binds = { ...DEFAULT_BINDS };
+try {
+  const raw = JSON.parse(store.get('binds', '{}'));
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    for (const k of ACTION_KEYS) if (Object.prototype.hasOwnProperty.call(raw, k) && typeof raw[k] === 'string') binds[k] = raw[k];
+  }
+} catch {}
+let useGlobal = store.get('global', '0') === '1';
+let capturing = null;                 // 키 입력 대기 중인 동작
+const globalOk = new Set();           // 전역 등록에 성공한 동작
+let globalFailed = [];                // 전역 등록에 실패한 { act, key }
+let regQueue = Promise.resolve();
+let applySeq = 0;
+
+const isModKey = code => /^(Control|Shift|Alt|Meta|OS)/.test(code);
+function comboOf(e) {
+  return [e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Super', e.code].filter(Boolean).join('+');
+}
+function comboLabel(c) {
+  if (!c) return t('none');
+  return c.split('+').map(p => p === 'Control' ? 'Ctrl' : p === 'Super' ? 'Win' : p.replace(/^(Key|Digit)/, '').replace(/^Arrow/, '')).join(' + ');
+}
+
+function renderBinds() {
+  $('keys').querySelectorAll('.kb').forEach(b => {
+    const cap = capturing === b.dataset.act;
+    b.classList.toggle('cap', cap);
+    b.textContent = cap ? t('pressKey') : comboLabel(binds[b.dataset.act]);
+  });
+  $('globalChk').checked = useGlobal;
+  $('globalNote').hidden = !useGlobal;
+  $('go').title = `${t('toggle')} (${comboLabel(binds.toggle)})`;
+  $('lap').title = `${t('lap')} (${comboLabel(binds.lap)})`;
+  $('reset').title = `${t('reset')} (${comboLabel(binds.reset)})`;
+}
+
+function renderKeyMsg() {
+  const gs = T && T.globalShortcut;
+  if (!gs) { showKeyMsg(useGlobal ? t('appOnly') : ''); return; }
+  if (!useGlobal || capturing || !globalFailed.length) { showKeyMsg(''); return; }
+  const list = globalFailed.map(({ act, key }) => `${t(act)} (${comboLabel(key)})`).join(', ');
+  showKeyMsg(t('regFail').replace('{0}', list));
+}
+
+// 전역 단축키를 현재 설정대로 다시 등록 (suspend=true 면 해제만)
+function applyGlobal(suspend) {
+  const gs = T && T.globalShortcut;
+  if (!gs) {
+    renderKeyMsg();
+    return regQueue;
+  }
+  const seq = ++applySeq;
+  regQueue = regQueue.catch(() => {}).then(async () => {
+    if (seq !== applySeq) return;
+    globalOk.clear();
+    globalFailed = [];
+    try { await gs.unregisterAll(); } catch {}
+    if (seq !== applySeq || !useGlobal || suspend || capturing) { renderKeyMsg(); return; }
+    const abort = async () => {
+      try { await gs.unregisterAll(); } catch {}
+      globalOk.clear();
+      globalFailed = [];
+      renderKeyMsg();
+    };
+    for (const act of ACTION_KEYS) {
+      if (seq !== applySeq || capturing) { await abort(); return; }
+      if (!binds[act]) continue;
+      const key = binds[act];
+      try {
+        await gs.register(key, e => {
+          if (e.state !== 'Pressed' || capturing) return;
+          if (!$('pop').hidden && document.hasFocus()) return;
+          actions[act]();
+        });
+        if (seq !== applySeq || capturing) { await abort(); return; }
+        globalOk.add(act);
+      } catch {
+        if (seq !== applySeq || capturing) { await abort(); return; }
+        globalFailed.push({ act, key });
+      }
+    }
+    renderKeyMsg();
+  });
+  return regQueue;
+}
+function showKeyMsg(msg) { $('keyMsg').textContent = msg; $('keyMsg').hidden = !msg; }
+
+function saveBinds() { store.set('binds', JSON.stringify(binds)); renderBinds(); applyGlobal(); }
+function beginCapture(act) { capturing = act; renderBinds(); applyGlobal(true); }
+function cancelCapture() { if (!capturing) return; capturing = null; renderBinds(); applyGlobal(); }
+function endCapture() { capturing = null; saveBinds(); }
+
+function onKey(e) {
+  if (capturing) {
+    e.preventDefault(); e.stopPropagation();
+    if (!e.code || e.code === 'Unidentified' || isModKey(e.code)) return;
+    const plain = !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey;
+    if (plain && e.code === 'Escape') { cancelCapture(); return; }
+    if (plain && (e.code === 'Delete' || e.code === 'Backspace')) { binds[capturing] = ''; endCapture(); return; }
+    const c = comboOf(e);
+    for (const a of ACTION_KEYS) if (a !== capturing && binds[a] === c) binds[a] = '';   // 중복이면 기존 것을 해제
+    binds[capturing] = c;
+    endCapture();
+    return;
+  }
+  if (e.code === 'Escape') { $('pop').hidden = true; return; }
+  if (!$('pop').hidden) return;
+  const el = (e.target && e.target.closest ? e.target : null) || (document.activeElement && document.activeElement.closest ? document.activeElement : null);
+  if (e.repeat || isModKey(e.code) || (el && el.closest('input'))) return;
+  if ((e.code === 'Space' || e.code === 'Enter') && !e.ctrlKey && !e.altKey && !e.metaKey && el && el.closest('button')) return;
+  const c = comboOf(e);
+  for (const act of ACTION_KEYS) {
+    if (binds[act] === c && !globalOk.has(act)) { e.preventDefault(); actions[act](); return; }
+  }
+}
+
+/* ---------- 이벤트 ---------- */
+const click = (id, fn) => $(id).addEventListener('click', e => { if (e.detail) e.currentTarget.blur(); fn(e); });
+click('go', actions.toggle); click('lap', actions.lap); click('reset', actions.reset);
+click('copyBtn', copyLaps);
+click('pinBtn', () => setPin(!pinned));
+click('minBtn', () => { if (T) win().minimize(); });
+click('closeBtn', () => { if (T) win().close(); });
+click('fpsBtn', e => { e.stopPropagation(); cancelCapture(); $('pop').hidden = !$('pop').hidden; });
+click('keyReset', () => { capturing = null; binds = { ...DEFAULT_BINDS }; saveBinds(); });
+$('pop').addEventListener('click', e => {
+  if (capturing && (!e.target.closest || !e.target.closest('.kb'))) cancelCapture();
+}, true);
+$('pop').addEventListener('click', e => e.stopPropagation());
+app.addEventListener('click', () => { cancelCapture(); $('pop').hidden = true; });
+$('fpsRow').addEventListener('click', e => { if (e.target.dataset.fps) { if (e.detail) e.target.blur(); setFps(e.target.dataset.fps); } });
+$('fpsIn').addEventListener('input', e => setFps(e.target.value, true));
+$('fpsIn').addEventListener('focus', cancelCapture);
+$('fpsIn').addEventListener('change', normalizeFpsInput);
+$('fpsIn').addEventListener('blur', normalizeFpsInput);
+$('keys').addEventListener('click', e => {
+  const act = e.target.dataset.act; if (!act) return;
+  if (e.detail) e.target.blur();
+  if (capturing === act) cancelCapture(); else beginCapture(act);
+});
+$('langRow').addEventListener('click', e => { if (e.target.dataset.lang) { if (e.detail) e.target.blur(); setLang(e.target.dataset.lang); } });
+let chkMouse = false;
+$('globalChk').parentElement.addEventListener('mousedown', () => { chkMouse = true; });
+$('globalChk').parentElement.addEventListener('click', e => {
+  if (!e.detail) return;
+  if (e.target !== $('globalChk')) chkMouse = true;
+  $('globalChk').blur();
+});
+$('globalChk').addEventListener('keydown', () => { chkMouse = false; });
+$('globalChk').addEventListener('click', e => {
+  if (e.detail || chkMouse) e.currentTarget.blur();
+});
+$('globalChk').addEventListener('change', e => {
+  if (chkMouse) { chkMouse = false; e.target.blur(); }
+  capturing = null;
+  useGlobal = e.target.checked; store.set('global', useGlobal ? '1' : '0');
+  renderBinds(); applyGlobal();
+});
+window.addEventListener('keydown', onKey, true);
+window.addEventListener('contextmenu', e => e.preventDefault());
+
+if (store.get('pin', '0') === '1') setPin(true);
+setFps(fps);
+applyLang();
+applyGlobal();
+</script>
+</body>
+</html>

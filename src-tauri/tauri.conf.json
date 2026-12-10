@@ -1,0 +1,55 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Anime Timer",
+  "version": "0.1.0",
+  "identifier": "com.animetimer.app",
+  "build": {
+    "frontendDist": "../src"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "애니 스톱워치",
+        "width": 280,
+        "height": 430,
+        "minWidth": 200,
+        "minHeight": 250,
+        "resizable": true,
+        "decorations": false,
+        "shadow": true,
+        "backgroundColor": "#151517"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "shrimpdev",
+    "copyright": "Copyright © 2026 shrimpdev",
+    "category": "Utility",
+    "shortDescription": "애니메이션 작화용 프레임 스톱워치",
+    "longDescription": "시간을 '초 + 프레임'으로 표시하는 애니메이션 작화용 스톱워치. FPS 설정, 랩 기록, 단축키 변경, 항상 위 표시를 지원합니다.",
+    "windows": {
+      "nsis": {
+        "languages": ["Korean"],
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "sidebarImage": "installer/sidebar.bmp",
+        "headerImage": "installer/header.bmp",
+        "installerHooks": "installer/hooks.nsh"
+      }
+    },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "anime-timer",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Free offline frame stopwatch for animators on Windows (seconds + frames, custom FPS, laps, global hotkeys).",
+  "license": "GPL-3.0-only",
+  "author": "shrimpdev",
+  "homepage": "https://shrimpdev.win/en/programs/anime-timer/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shrimpdev-win/anime-timer.git"
+  },
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}
